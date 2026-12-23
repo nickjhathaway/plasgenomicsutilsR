@@ -405,6 +405,11 @@
 #'   the track still says which columns sit in which gene.
 #' @param gene_label_angle Rotation for the gene names, in degrees; `45` or `90` keeps long
 #'   systematic ids from colliding.
+#' @param gene_colours,gene_colors Fill colours for chosen genes in the track, as a named
+#'   vector (`c(pfcrt = "red")`). A name is matched to `genes`' `name` column ignoring case,
+#'   or to its `gene_id` column, so `c(PF3D7_0709000 = "red")` works too. Genes not named stay
+#'   the usual dark grey. A name that is in `genes` but outside the window is ignored quietly;
+#'   one that is not in `genes` at all is reported, since that is usually a typo.
 #' @param pad,min_span Context around `region`, as in [plot_ibd_locus()]: one value pads both
 #'   sides, two the left and the right (named `left` / `right` if you like).
 #' @param max_snps Refuse to draw more than this many columns (default 2000). A window with
@@ -452,8 +457,10 @@ plot_region_haplotypes <- function(x, region, split = NULL, annotations = NULL,
                                    annotation_colours = NULL,
                                    additional_genotypes = NULL,
                                    border_color = NULL, colors = NULL, na_color = NULL,
-                                   annotation_colors = NULL) {
+                                   annotation_colors = NULL,
+                                   gene_colours = NULL, gene_colors = NULL) {
   annotation_colours <- .alias_arg("annotation_colours", "annotation_colors")
+  gene_colours <- .alias_arg("gene_colours", "gene_colors")
   border_colour <- .alias_arg("border_colour", "border_color")
   colours <- .alias_arg("colours", "colors")
   na_colour <- .alias_arg("na_colour", "na_color")
@@ -461,6 +468,7 @@ plot_region_haplotypes <- function(x, region, split = NULL, annotations = NULL,
   prefer <- match.arg(prefer)
   spacing <- match.arg(spacing)
   if (is.null(gene_track)) gene_track <- !is.null(genes)
+  gene_colours <- .resolve_gene_colours(gene_colours, genes, gene_track)
 
   gt <- .haplotype_genotypes(x, genotypes, prefer)
   G <- gt$G
@@ -640,7 +648,7 @@ plot_region_haplotypes <- function(x, region, split = NULL, annotations = NULL,
   track <- if (gene_track) {
     boxes <- gene_boxes
     .gene_track_panel(boxes, xlim, angle = gene_label_angle, width_in = .ZOOM_WIDTH_IN,
-                      min_width = spacing == "genomic")
+                      min_width = spacing == "genomic", gene_colours = gene_colours)
   } else NULL
 
   out <- .assemble_haplotype_panels(p, dend, ann, track, dend_width)
@@ -946,6 +954,40 @@ plot_region_haplotypes <- function(x, region, split = NULL, annotations = NULL,
   i <- match(marks, sel$pos)
   # a marked position with no genotyped SNP has no column to sit on
   (seq_len(nrow(sel)))[i[!is.na(i)]]
+}
+
+# Check `gene_colours` and key it by the track's gene names, lower-cased, so the panel can
+# look a box up by name whichever way the caller spelt it. A gene can be named by symbol or by
+# its id, the same two ways `region` resolves.
+.resolve_gene_colours <- function(gene_colours, genes, gene_track) {
+  if (is.null(gene_colours) || !length(gene_colours)) return(NULL)
+  if (is.list(gene_colours)) gene_colours <- unlist(gene_colours)
+  if (!is.character(gene_colours) || is.null(names(gene_colours)) ||
+      any(is.na(names(gene_colours)) | names(gene_colours) == ""))
+    stop("`gene_colours` is a named vector of colours, one per gene, e.g. ",
+         "c(pfcrt = \"red\")", call. = FALSE)
+  bad <- !vapply(gene_colours, function(cl)
+    !inherits(try(grDevices::col2rgb(cl), silent = TRUE), "try-error"), logical(1))
+  if (any(bad))
+    stop("`gene_colours` has something that is not a colour: ",
+         paste0(names(gene_colours)[bad], " = \"", gene_colours[bad], "\"", collapse = ", "),
+         call. = FALSE)
+  if (is.null(genes) || !gene_track) {
+    warning("`gene_colours` is given but there is no gene track to colour ",
+            "(pass `genes`, and leave `gene_track` on)", call. = FALSE)
+    return(NULL)
+  }
+  g <- .gene_track(genes)
+  ids <- as.data.frame(genes)$gene_id
+  key <- tolower(names(gene_colours))
+  by_name <- match(key, tolower(g$name))
+  by_id <- if (is.null(ids)) rep(NA_integer_, length(key)) else match(key, tolower(ids))
+  hit <- ifelse(is.na(by_name), by_id, by_name)
+  if (anyNA(hit))
+    warning("`gene_colours` names gene(s) not in `genes`: ",
+            paste(names(gene_colours)[is.na(hit)], collapse = ", "), call. = FALSE)
+  ok <- !is.na(hit)
+  stats::setNames(unname(gene_colours[ok]), tolower(g$name[hit[ok]]))
 }
 
 # Gene boxes in the plot's x units. Under even spacing a gene spans the columns it covers,

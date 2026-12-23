@@ -629,10 +629,15 @@ plot_diff_heatmap <- function(pd, stat = c("mean", "median", "top_mean", "max"),
     tn <- if (utils::packageVersion("ggplot2") >= "3.5.0") "transform" else "trans"
     fill_args[[tn]] <- trans
   }
+  # The strict lower triangle leaves the last column and the first row without a cell, so
+  # their labels would float beside nothing. The axis positions stay (the dendrogram tips
+  # and annotation strips align to all n columns); only those two labels are blanked.
+  blank <- if (triangle && n > 1) c(x = ord[n], y = ord[1]) else c(x = NA, y = NA)
   hm <- ggplot2::ggplot(df, ggplot2::aes(.data$col, .data$row, fill = .data$D)) +
     ggplot2::geom_tile(colour = "grey90") +
     do.call(ggplot2::scale_fill_gradientn, fill_args) +
-    ggplot2::scale_x_discrete(drop = FALSE) + ggplot2::scale_y_discrete(drop = FALSE) +
+    ggplot2::scale_x_discrete(drop = FALSE, labels = function(b) ifelse(b %in% blank[["x"]], "", b)) +
+    ggplot2::scale_y_discrete(drop = FALSE, labels = function(b) ifelse(b %in% blank[["y"]], "", b)) +
     ggplot2::labs(x = NULL, y = NULL) +
     ggplot2::theme_minimal(base_size = base_size) +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1),

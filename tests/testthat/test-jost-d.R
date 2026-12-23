@@ -66,6 +66,15 @@ test_that("plot_diff_heatmap builds plain and with dendrogram + annotation", {
   plain <- ps$plot_diff_heatmap(group = "site", statistic = "fst",
                                 dendrogram = FALSE, triangle = TRUE)
   expect_s3_class(plain, "ggplot")
+  # the triangle's empty last column and first row carry no label; a full matrix keeps all
+  b <- ggplot2::ggplot_build(plain)$layout$panel_params[[1]]
+  xl <- b$x$get_labels(); yl <- b$y$get_labels()   # y runs bottom-up: first group is last
+  expect_equal(utils::tail(xl, 1), ""); expect_equal(utils::tail(yl, 1), "")
+  expect_true(all(nzchar(utils::head(xl, -1))) && all(nzchar(utils::head(yl, -1))))
+  sq <- ps$plot_diff_heatmap(group = "site", statistic = "fst",
+                             dendrogram = FALSE, triangle = FALSE)
+  bs <- ggplot2::ggplot_build(sq)$layout$panel_params[[1]]
+  expect_true(all(nzchar(bs$x$get_labels())) && all(nzchar(bs$y$get_labels())))
   testthat::skip_if_not_installed("patchwork")
   # multiple annotations with custom colours for one of them
   full <- ps$plot_diff_heatmap(group = "site", stat = "top_mean",

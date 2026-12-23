@@ -831,19 +831,34 @@ plot_pca <- function(x, pcs = c(1, 2), colour = NULL, colors = NULL,
 #' @param point_stroke Outline width (default `0.3`); ignored when `point_border`
 #'   is `NULL`.
 #' @param legend_title Title for the colour legend (default: the `colour` column name).
+#' @param shape Metadata column to give points a shape by, independent of `colour`, so
+#'   two groupings (say region and collection year) can be read off one embedding.
+#' @param shapes Values for the shape scale, named (`level -> shape`, any subset) or
+#'   positional; levels left out take the default palette, solid marks first.
+#' @param na_shape Shape for a sample with no value in `shape` (default `1`, a hollow
+#'   circle, which no palette level uses).
+#'
+#'   With `point_border` set, the colour moves to the fill and only shapes 21-25 have
+#'   one, so `shapes` must then be given from 21-25 (and `na_shape` too, if any sample
+#'   has no value) -- the same rule as [plot_ibd_pair_network()]'s `border`.
 #' @return A ggplot object.
 #' @examples
 #' ps <- example_pop_structure(umap = FALSE)
 #' ps$run_umap(pca_components = 5)
 #' plot_umap(ps, colour = "country")
+#' plot_umap(ps, colour = "country", shape = "country")
 #' @export
 plot_umap <- function(x, colour = NULL, colors = NULL, point_size = 1.6,
                       point_alpha = 0.8, legend_point_size = 3,
                       point_border = NULL, point_stroke = 0.3,
                       legend_title = NULL,
+                      shape = NULL, shapes = NULL, na_shape = .NA_SHAPE,
                       color = NULL, colours = NULL) {
   colour <- .alias_arg("colour", "color")
   colors <- .alias_arg("colors", "colours")
+  # refused before anything is computed, as in the IBD networks: an outline owns `colour`,
+  # so a shape without a fill would lose the colour group
+  if (!is.null(point_border) && !is.null(shape)) .check_bordered_shapes(shapes)
   .need_package("ggplot2", "plot_umap()")
   if (inherits(x, "PopStructure")) {
     if (is.null(colors) && !is.null(colour)) colors <- x$get_colors()[[colour]]
@@ -851,6 +866,13 @@ plot_umap <- function(x, colour = NULL, colors = NULL, point_size = 1.6,
   }
   if (is.null(x$umap)) stop("this pop_structure has no UMAP (build with umap = TRUE)",
                             call. = FALSE)
+  if (!is.null(shape)) {
+    cols <- setdiff(names(x$meta), "sample")
+    if (!is.character(shape) || length(shape) != 1L || !shape %in% cols)
+      stop("`shape` names one metadata column to shape points by.\n  columns available: ",
+           if (length(cols)) paste(cols, collapse = ", ") else "none (add metadata first)",
+           call. = FALSE)
+  }
   df <- .ps_meta_join(x$umap, x$meta)
   df$.x <- df$UMAP1; df$.y <- df$UMAP2
   ggplot2::ggplot(df, ggplot2::aes(.data$.x, .data$.y)) +
@@ -858,7 +880,8 @@ plot_umap <- function(x, colour = NULL, colors = NULL, point_size = 1.6,
     ggplot2::coord_equal() +
     ggplot2::theme_minimal(base_size = 11) +
     .scatter_points(colour, point_size, point_alpha, colors, legend_point_size,
-                    point_border, point_stroke, legend_title)
+                    point_border, point_stroke, legend_title,
+                    shape = shape, shapes = shapes, na_shape = na_shape, data = df)
 }
 
 # shared point + colour layers for the scatter plots
@@ -866,33 +889,70 @@ plot_umap <- function(x, colour = NULL, colors = NULL, point_size = 1.6,
 # `border` outlines each point: that needs shape 21, where the category drives `fill` and
 # the outline owns `colour`, so the whole scale/guide/label set moves from colour to fill.
 # With `border = NULL` (the default) nothing changes -- same shape 19 layer as before.
+#
+# `shape` maps a second metadata column to the point shape, the way the IBD networks do:
+# levels in the column's own order, the same palette and NA shape, and with a border the
+# caller's shapes stand in for the fixed 21 (they were already required to be 21-25).
+# `data` is the plotted frame, needed only to read the shape levels and find NAs.
 .scatter_points <- function(colour, point_size, point_alpha, colors = NULL,
                             legend_point_size = NULL, border = NULL, stroke = 0.3,
-                            legend_title = NULL) {
+                            legend_title = NULL, shape = NULL, shapes = NULL,
+                            na_shape = .NA_SHAPE, data = NULL) {
   bordered <- !is.null(border)
-  if (is.null(colour)) {
-    return(list(if (bordered)
-      ggplot2::geom_point(size = point_size, alpha = point_alpha, shape = 21,
-                          colour = border, stroke = stroke)
-      else ggplot2::geom_point(size = point_size, alpha = point_alpha)))
-  }
+  shaped <- !is.null(shape)
   aes_key <- if (bordered) "fill" else "colour"
-  out <- list(
-    if (bordered)
-      ggplot2::geom_point(ggplot2::aes(fill = .data[[colour]]), shape = 21,
-                          colour = border, stroke = stroke,
-                          size = point_size, alpha = point_alpha)
-    else
-      ggplot2::geom_point(ggplot2::aes(colour = .data[[colour]]),
-                          size = point_size, alpha = point_alpha),
+  aes_args <- list()
+  if (!is.null(colour)) aes_args[[aes_key]] <- quote(.data[[colour]])
+  if (shaped) aes_args$shape <- quote(.data[[shape]])
+  pt <- list(mapping = do.call(ggplot2::aes, aes_args), size = point_size, alpha = point_alpha)
+  if (bordered) {
+    # a fixed shape would override the mapped one
+    if (!shaped) pt$shape <- 21
+    pt$colour <- border
+    pt$stroke <- stroke
+  }
+  out <- list(do.call(ggplot2::geom_point, pt))
+  if (!is.null(colour)) {
     # the key the category is mapped to differs with `border`, so name the legend by it
-    ggplot2::labs(!!aes_key := if (is.null(legend_title)) colour else legend_title))
-  if (!is.null(colors))
-    out <- c(out, list(if (bordered) ggplot2::scale_fill_manual(values = colors)
-                       else ggplot2::scale_colour_manual(values = colors)))
-  if (!is.null(legend_point_size))
-    out <- c(out, list(ggplot2::guides(
-      !!aes_key := ggplot2::guide_legend(override.aes = list(size = legend_point_size)))))
+    out <- c(out, list(ggplot2::labs(!!aes_key := if (is.null(legend_title)) colour
+                                                  else legend_title)))
+    if (!is.null(colors))
+      out <- c(out, list(if (bordered) ggplot2::scale_fill_manual(values = colors)
+                         else ggplot2::scale_colour_manual(values = colors)))
+    # with a shape mapped and a border on, the fill legend's keys have no shape of their own
+    # and fall back to one with no fill, so every key would draw the same
+    over <- c(if (!is.null(legend_point_size)) list(size = legend_point_size),
+              if (bordered && shaped) list(shape = 21))
+    if (length(over))
+      out <- c(out, list(ggplot2::guides(
+        !!aes_key := ggplot2::guide_legend(order = .LEGEND_ORDER[["colour"]],
+                                           override.aes = over))))
+  }
+  if (shaped) {
+    lv <- .group_order(data[[shape]])
+    vals <- .match_scale_values(shapes, lv, "shapes", function(n) .shape_palette(n))
+    clash <- names(vals)[vals == na_shape]
+    if (length(clash))
+      warning("`na_shape` (", na_shape, ") is also used by ", paste(clash, collapse = ", "),
+              ", so missing values look like that group. Pick another `na_shape`, or set ",
+              "`shapes` to avoid ", na_shape, ".", call. = FALSE)
+    n_na <- sum(is.na(data[[shape]]))
+    if (bordered) {
+      # catches a named `shapes` that leaves some levels on the default (unfilled) palette
+      .check_bordered_shapes(vals)
+      if (n_na && !na_shape %in% .FILL_SHAPES)
+        stop("`point_border` with `shape` needs `na_shape` in 21-25 too: ", n_na,
+             " sample(s) have no ", shape, ", and shape ", na_shape, " has no fill, so they ",
+             "would lose their colour. Set `na_shape` to one of ",
+             paste(setdiff(.FILL_SHAPES, vals), collapse = ", "), ".", call. = FALSE)
+    }
+    over <- c(if (!is.null(legend_point_size)) list(size = legend_point_size),
+              # the shape keys carry no fill once the colour group owns `fill`
+              if (bordered) list(fill = "grey70"))
+    out <- c(out, list(ggplot2::scale_shape_manual(
+      values = vals, limits = lv, name = shape, na.value = na_shape,
+      guide = ggplot2::guide_legend(order = .LEGEND_ORDER[["shape"]], override.aes = over))))
+  }
   out
 }
 
