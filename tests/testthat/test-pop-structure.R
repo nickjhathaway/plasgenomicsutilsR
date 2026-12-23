@@ -374,7 +374,9 @@ test_that("diff heatmap follows group levels, exactly when unclustered", {
   g <- matrix(rbinom(n * 40, 2, 0.4), nrow = n, dimnames = list(meta$sample, NULL))
   pd <- pop_diff(g, group = "site", meta = meta)
   expect_equal(rownames(pop_diff_matrix(pd)), levels(meta$site))
-  xo <- function(p) ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x$get_labels()
+  # the axis positions, not the printed labels: the triangle blanks the label of its empty
+  # last column (tested in test-jost-d.R), but every group keeps its place on the axis
+  xo <- function(p) ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x$get_limits()
   # unclustered follows the levels; clustered follows the clustering, which is the point
   expect_equal(xo(plot_diff_heatmap(pd, cluster = FALSE)), levels(meta$site))
   expect_setequal(xo(plot_diff_heatmap(pd)), levels(meta$site))
