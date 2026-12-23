@@ -14,6 +14,9 @@ plot_umap(
   point_border = NULL,
   point_stroke = 0.3,
   legend_title = NULL,
+  shape = NULL,
+  shapes = NULL,
+  na_shape = .NA_SHAPE,
   color = NULL,
   colours = NULL
 )
@@ -39,6 +42,19 @@ categories drive \code{fill} rather than \code{colour}.}
 is \code{NULL}.}
 
 \item{legend_title}{Title for the colour legend (default: the \code{colour} column name).}
+
+\item{shape}{Metadata column to give points a shape by, independent of \code{colour}, so
+two groupings (say region and collection year) can be read off one embedding.}
+
+\item{shapes}{Values for the shape scale, named (\code{level -> shape}, any subset) or
+positional; levels left out take the default palette, solid marks first.}
+
+\item{na_shape}{Shape for a sample with no value in \code{shape} (default \code{1}, a hollow
+circle, which no palette level uses).
+
+With \code{point_border} set, the colour moves to the fill and only shapes 21-25 have
+one, so \code{shapes} must then be given from 21-25 (and \code{na_shape} too, if any sample
+has no value) -- the same rule as \code{\link[=plot_ibd_pair_network]{plot_ibd_pair_network()}}'s \code{border}.}
 }
 \value{
 A ggplot object.
@@ -50,4 +66,5 @@ UMAP scatter plot
 ps <- example_pop_structure(umap = FALSE)
 ps$run_umap(pca_components = 5)
 plot_umap(ps, colour = "country")
+plot_umap(ps, colour = "country", shape = "country")
 }

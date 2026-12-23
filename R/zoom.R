@@ -229,10 +229,16 @@
 
 .gene_track_panel <- function(genes, xlim, height = 0.9, fill = "#4d4d4d", angle = 0,
                               width_in = 9, size = .GENE_LABEL_SIZE, min_width = TRUE,
-                              expand_mult = 0) {
+                              expand_mult = 0, gene_colours = NULL) {
   .need_package("ggplot2", "the zoomed gene track")
   if (is.null(genes) || !nrow(genes)) return(NULL)
   g <- genes[order(genes$.gene_xmin), , drop = FALSE]
+  # per-gene fills, keyed by lower-cased name (see .resolve_gene_colours); the rest keep `fill`
+  g$.fill <- fill
+  if (length(gene_colours)) {
+    hit <- match(tolower(g$name), names(gene_colours))
+    g$.fill[!is.na(hit)] <- unname(gene_colours[hit[!is.na(hit)]])
+  }
   span <- diff(xlim)
   # A small gene in a wide window would draw a hairline, so give every box a floor width --
   # but never widen it past a neighbouring box, and never at all when the boxes were already
@@ -335,8 +341,10 @@
   p <- ggplot2::ggplot(g) +
     ggplot2::geom_rect(
       ggplot2::aes(xmin = .data$.gene_xmin, xmax = .data$.gene_xmax,
-                   ymin = .data$.y - height / 2, ymax = .data$.y + height / 2),
-      fill = fill, colour = NA) +
+                   ymin = .data$.y - height / 2, ymax = .data$.y + height / 2,
+                   fill = .data$.fill),
+      colour = NA) +
+    ggplot2::scale_fill_identity() +
     ggplot2::geom_text(
       ggplot2::aes(x = .data$.mid, y = .data$.label_y, label = .data$name),
       size = size, colour = "grey20", angle = angle, fontface = "italic",

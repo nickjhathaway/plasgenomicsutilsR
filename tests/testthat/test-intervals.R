@@ -86,3 +86,63 @@ test_that("everything is 0-based: intervals half-open, variant positions too", {
   expect_equal(f$start, 403221)
   expect_equal(f$end, 403222)
 })
+
+test_that("bed_intersect re-intersects its own overlap table (name clash handled)", {
+  a <- data.frame(chr = "7", start = 100, end = 200)
+  b <- data.frame(chr = "7", start = 150, end = 300)
+  first <- bed_intersect(a, b)$overlap                  # carries overlap_start/end/bp
+
+  genes <- data.frame(gene = "g", chr = "7", start = 120, end = 260)
+  expect_warning(second <- bed_intersect(first, genes,
+                                         chrom1 = "chr", start1 = "overlap_start",
+                                         end1 = "overlap_end"), "renamed")
+  ov <- second$overlap
+  expect_false(any(duplicated(names(ov))))
+  # the computed columns keep their names and describe the NEW intersection
+  expect_equal(ov$overlap_start, 150)                   # max(150, 120)
+  expect_equal(ov$overlap_end, 200)                     # min(200, 260)
+  expect_equal(ov$overlap_bp, 50)
+  # the incoming ones are pushed aside, values intact
+  expect_equal(ov$overlap_start.1, 150)
+  expect_equal(ov$overlap_end.1, 200)
+  expect_equal(ov$overlap_bp.1, 50)
+  expect_equal(ov$gene.2, "g")
+})
+
+test_that("bed_intersect leaves only1 / only2 names alone and stays quiet without a clash", {
+  first <- bed_intersect(data.frame(chr = "7", start = 100, end = 200),
+                         data.frame(chr = "7", start = 150, end = 300))$overlap
+  genes <- data.frame(chr = "7", start = 9000, end = 9100)   # no overlap at all
+  expect_warning(res <- bed_intersect(first, genes, chrom1 = "chr",
+                                      start1 = "overlap_start", end1 = "overlap_end"),
+                 "renamed")
+  # only1 is an untouched slice of the input
+  expect_true(all(c("overlap_start", "overlap_end", "overlap_bp") %in% names(res$only1)))
+  expect_false(any(grepl("\\.1$", names(res$only1))))
+  # ... while the (empty) overlap table carries the same names it would when populated
+  expect_equal(nrow(res$overlap), 0)
+  expect_true(all(c("overlap_start", "overlap_end", "overlap_bp",
+                    "overlap_start.1", "overlap_end.1") %in% names(res$overlap)))
+  expect_false(any(duplicated(names(res$overlap))))
+  # the ordinary case warns about nothing
+  expect_silent(bed_intersect(data.frame(chr = "7", start = 1, end = 9),
+                              data.frame(chr = "7", start = 2, end = 8)))
+})
+
+test_that("bed_intersect resolves a clash against the .2 suffix too", {
+  a <- data.frame(name.2 = "already suffixed", chr = "7", start = 100, end = 200)
+  b <- data.frame(name = "from locs2", chr = "7", start = 150, end = 300)
+  expect_warning(ov <- bed_intersect(a, b)$overlap, "renamed")
+  expect_false(any(duplicated(names(ov))))
+  expect_equal(ov$name.2, "from locs2")                 # locs2 keeps the .2 slot
+  expect_equal(ov$name.2.1, "already suffixed")         # locs1 is the one that moves
+})
+
+test_that(".bed_free_names appends until the name is free", {
+  expect_equal(plasgenomicsutilsR:::.bed_free_names("a", character(0), ".1"), "a")
+  expect_equal(plasgenomicsutilsR:::.bed_free_names("a", "a", ".1"), "a.1")
+  expect_equal(plasgenomicsutilsR:::.bed_free_names("a", c("a", "a.1"), ".1"), "a.1.1")
+  # resolved left to right, so a rename never lands on a name still to come
+  expect_equal(plasgenomicsutilsR:::.bed_free_names(c("a", "a.1"), "a", ".1"),
+               c("a.1", "a.1.1"))
+})

@@ -25,6 +25,17 @@
 #'     \item{`only1`}{`locs1` rows overlapping nothing in `locs2`.}
 #'     \item{`only2`}{`locs2` rows overlapping nothing in `locs1`.}
 #'   }
+#'
+#' @section Column-name clashes: In `overlap`, `overlap_start`, `overlap_end` and
+#'   `overlap_bp` always name the newly computed intersection. A `locs1` that already
+#'   carries a column by one of those names -- typically the `overlap` table of an earlier
+#'   `bed_intersect()` fed straight back in -- keeps its column, renamed with a `.1`
+#'   suffix (`overlap_start` -> `overlap_start.1`), mirroring the `.2` put on `locs2`.
+#'   The suffix repeats if the suffixed name is taken too, so the result is always unique.
+#'   Any such rename is warned about, and it applies only to `overlap`: `only1` and
+#'   `only2` are untouched slices of the inputs and keep their original names. Passing a
+#'   renamed column as `chrom1`/`start1`/`end1` is fine -- the arguments name columns of
+#'   the input, which is read before anything is renamed.
 #' @examples
 #' genes <- data.frame(name = c("a", "b"), chr = c("7", "7"),
 #'                     start = c(100, 5000), end = c(200, 5200))
@@ -52,6 +63,21 @@ bed_intersect <- function(locs1, locs2,
   c1 <- normalise_chr(locs1[[chrom1]]); s1 <- as.numeric(locs1[[start1]]); e1 <- as.numeric(locs1[[end1]])
   c2 <- normalise_chr(locs2[[chrom2]]); s2 <- as.numeric(locs2[[start2]]); e2 <- as.numeric(locs2[[end2]])
 
+  # Output names for the assembled `overlap`: the computed columns are reserved, locs2 is
+  # suffixed `.2` as ever, and anything still colliding is pushed aside (see the
+  # 'Column-name clashes' section). The inputs themselves are never renamed, so `only1` /
+  # `only2` keep what the caller passed in.
+  raw2 <- paste0(names(locs2), ".2")
+  n2 <- .bed_free_names(raw2, .BED_OVERLAP_COLS, ".2")
+  n1 <- .bed_free_names(names(locs1), c(.BED_OVERLAP_COLS, n2), ".1")
+  moved <- c(sprintf("%s -> %s", names(locs1), n1)[n1 != names(locs1)],
+             sprintf("%s -> %s", raw2, n2)[n2 != raw2])
+  if (length(moved))
+    warning("`overlap` column(s) renamed so the computed intersection columns (",
+            paste(.BED_OVERLAP_COLS, collapse = ", "), ") stay unique: ",
+            paste(moved, collapse = ", "), ". `only1` / `only2` keep the original names.",
+            call. = FALSE)
+
   hit1 <- logical(nrow(locs1)); hit2 <- logical(nrow(locs2))
   parts <- list()
   for (ch in intersect(unique(c1), unique(c2))) {
@@ -69,17 +95,33 @@ bed_intersect <- function(locs1, locs2,
   }
   if (length(parts)) {
     pp <- do.call(rbind, parts)
-    o2 <- locs2[pp$.i2, , drop = FALSE]; names(o2) <- paste0(names(o2), ".2")
-    overlap <- cbind(locs1[pp$.i1, , drop = FALSE], o2,
+    o1 <- stats::setNames(locs1[pp$.i1, , drop = FALSE], n1)
+    o2 <- stats::setNames(locs2[pp$.i2, , drop = FALSE], n2)
+    overlap <- cbind(o1, o2,
                      overlap_start = pp$overlap_start, overlap_end = pp$overlap_end,
                      overlap_bp = pmax(0, pp$overlap_end - pp$overlap_start))
     rownames(overlap) <- NULL
   } else {
-    overlap <- cbind(locs1[0, , drop = FALSE],
-                     stats::setNames(locs2[0, , drop = FALSE], paste0(names(locs2), ".2")),
+    overlap <- cbind(stats::setNames(locs1[0, , drop = FALSE], n1),
+                     stats::setNames(locs2[0, , drop = FALSE], n2),
                      overlap_start = numeric(0), overlap_end = numeric(0), overlap_bp = numeric(0))
   }
   list(overlap = tibble::as_tibble(overlap),
        only1 = tibble::as_tibble(locs1[!hit1, , drop = FALSE]),
        only2 = tibble::as_tibble(locs2[!hit2, , drop = FALSE]))
+}
+
+# The columns bed_intersect() computes and therefore reserves in its `overlap` table.
+.BED_OVERLAP_COLS <- c("overlap_start", "overlap_end", "overlap_bp")
+
+# Make `nms` free of every name in `taken` by appending `suffix`, repeating the suffix
+# while the candidate is still taken ("overlap_start" -> "overlap_start.1" -> ...).
+# Names are resolved left to right and each accepted name joins `taken`, so a rename can
+# never collide with a name that is still to come, nor with one already settled.
+.bed_free_names <- function(nms, taken, suffix) {
+  for (i in seq_along(nms)) {
+    while (nms[i] %in% taken) nms[i] <- paste0(nms[i], suffix)
+    taken <- c(taken, nms[i])
+  }
+  nms
 }

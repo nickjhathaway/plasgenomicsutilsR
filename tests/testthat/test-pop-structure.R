@@ -116,6 +116,52 @@ test_that("plot_umap errors without a UMAP embedding", {
   expect_error(plot_umap(ps), "no UMAP")
 })
 
+test_that("plot_umap shapes points by a second metadata column", {
+  testthat::skip_if_not_installed("ggplot2")
+  testthat::skip_if_not_installed("uwot")
+  ps <- example_pop_structure(umap = FALSE)
+  ps$run_umap(pca_components = 5)
+  meta <- ps$get_meta()
+  meta$batch <- rep(c("b2", "b10", NA), length.out = nrow(meta))
+  ps$add_meta(meta)
+  shape_of <- function(p) {
+    sc <- p$scales$get_scales("shape")
+    list(name = sc$name, limits = sc$get_limits(), na = sc$na.value)
+  }
+
+  # levels in natural order, the network palette, the network's NA shape
+  p <- ps$plot_umap(colour = "country", shape = "batch")
+  s <- shape_of(p)
+  expect_equal(s$name, "batch")
+  expect_equal(s$limits, c("b2", "b10"))
+  expect_equal(s$na, 1L)
+  pts <- ggplot2::layer_data(p)
+  expect_setequal(unique(pts$shape), c(16, 17, 1))
+  expect_setequal(unique(pts$colour[pts$shape == 1]), unique(pts$colour))   # still coloured
+
+  # shape without colour; named partial shapes; a shape-only plot keeps a single colour
+  expect_s3_class(plot_umap(ps, shape = "batch"), "ggplot")
+  pts <- ggplot2::layer_data(plot_umap(ps, shape = "batch", shapes = c(b10 = 15)))
+  expect_setequal(unique(pts$shape), c(16, 15, 1))
+
+  # a clashing na_shape is flagged, as in the networks
+  expect_warning(plot_umap(ps, shape = "batch", na_shape = 16), "also used by b2")
+
+  # border: 21-25 only, na_shape included when something is NA
+  expect_error(plot_umap(ps, colour = "country", shape = "batch", point_border = "black"),
+               "needs `shapes` given as values from 21-25")
+  expect_error(plot_umap(ps, colour = "country", shape = "batch", point_border = "black",
+                         shapes = c(21, 22)), "`na_shape` in 21-25")
+  p <- plot_umap(ps, colour = "country", shape = "batch", point_border = "black",
+                 shapes = c(21, 22), na_shape = 24)
+  pts <- ggplot2::layer_data(p)
+  expect_setequal(unique(pts$shape), c(21, 22, 24))
+  expect_setequal(unique(pts$colour), "black")
+  expect_length(unique(pts$fill), 2)                                  # the country fill
+
+  expect_error(plot_umap(ps, shape = "nope"), "columns available: .*batch")
+})
+
 test_that("admixture_order is a stable within-group ordering", {
   q <- matrix(c(0.9, 0.1, 0.85, 0.15, 0.2, 0.8, 0.1, 0.9), ncol = 2, byrow = TRUE)
   rownames(q) <- paste0("s", 1:4)
@@ -328,7 +374,9 @@ test_that("diff heatmap follows group levels, exactly when unclustered", {
   g <- matrix(rbinom(n * 40, 2, 0.4), nrow = n, dimnames = list(meta$sample, NULL))
   pd <- pop_diff(g, group = "site", meta = meta)
   expect_equal(rownames(pop_diff_matrix(pd)), levels(meta$site))
-  xo <- function(p) ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x$get_labels()
+  # the axis positions, not the printed labels: the triangle blanks the label of its empty
+  # last column (tested in test-jost-d.R), but every group keeps its place on the axis
+  xo <- function(p) ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x$get_limits()
   # unclustered follows the levels; clustered follows the clustering, which is the point
   expect_equal(xo(plot_diff_heatmap(pd, cluster = FALSE)), levels(meta$site))
   expect_setequal(xo(plot_diff_heatmap(pd)), levels(meta$site))

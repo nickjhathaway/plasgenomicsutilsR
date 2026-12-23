@@ -325,6 +325,67 @@ test_that("under even spacing a gene's box is exactly the columns it holds", {
                  "hold no genotyped SNP")
 })
 
+# the fill each gene box was actually drawn with, by gene name
+track_fills <- function(p) {
+  for (i in seq_len(6)) {
+    q <- tryCatch(p[[i]], error = function(e) NULL)
+    if (is.null(q) || !is.data.frame(q$data) || !".gene_xmin" %in% names(q$data)) next
+    b <- ggplot2::ggplot_build(q)$data[[1]]
+    return(stats::setNames(b$fill, q$data$name))
+  }
+  stop("no gene track")
+}
+
+test_that("gene_colours fills the named genes and leaves the rest grey", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("patchwork")
+  ps <- ps_for_hap()
+  draw <- function(...) suppressMessages(
+    plot_region_haplotypes(ps, "pfcrt", pad = 30000, genes = PF3D7_GENES, ...))
+  base <- track_fills(draw())
+  expect_true(all(base == "#4d4d4d"))
+  # every spacing, and rotated labels, which reorder the track's rows
+  for (sp in c("even", "genomic", "gapped")) for (ang in c(0, 90)) {
+    f <- track_fills(draw(spacing = sp, gene_label_angle = ang,
+                          gene_colours = c(pfcrt = "red", pfmed14 = "#1B9E77")))
+    info <- paste(sp, ang)
+    expect_equal(unname(f["pfcrt"]), "red", info = info)
+    expect_equal(unname(f["pfmed14"]), "#1B9E77", info = info)
+    expect_true(all(f[!names(f) %in% c("pfcrt", "pfmed14")] == "#4d4d4d"), info = info)
+  }
+  # names match ignoring case, or by gene id; and the US spelling is the same argument
+  expect_equal(unname(track_fills(draw(gene_colours = c(PfCRT = "red")))["pfcrt"]), "red")
+  crt_id <- PF3D7_GENES$gene_id[tolower(PF3D7_GENES$name) == "pfcrt"][1]
+  skip_if(is.na(crt_id))
+  expect_equal(unname(track_fills(draw(gene_colors = stats::setNames("red", crt_id)))["pfcrt"]),
+               "red")
+})
+
+test_that("gene_colours says when it is given something unusable", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("patchwork")
+  ps <- ps_for_hap()
+  draw <- function(...) suppressMessages(
+    plot_region_haplotypes(ps, "pfcrt", pad = 30000, ...))
+  expect_error(draw(genes = PF3D7_GENES, gene_colours = "red"), "named vector")
+  expect_error(draw(genes = PF3D7_GENES, gene_colours = c(pfcrt = "notacolour")),
+               "not a colour")
+  expect_error(plot_region_haplotypes(ps, "pfcrt", pad = 30000, genes = PF3D7_GENES,
+                                      gene_colours = c(pfcrt = "red"),
+                                      gene_colors = c(pfcrt = "blue")), "not both")
+  # a typo is reported; a real gene that is just outside the window is not
+  expect_warning(f <- track_fills(draw(genes = PF3D7_GENES,
+                                       gene_colours = c(pfcrt = "red", pfcrtt = "blue"))),
+                 "pfcrtt")
+  expect_equal(unname(f["pfcrt"]), "red")
+  expect_no_warning(draw(genes = PF3D7_GENES, gene_colours = c(pfkelch13 = "red")))
+  expect_warning(suppressMessages(plot_region_haplotypes(ps, "7:380000-440000",
+                                                         gene_colours = c(pfcrt = "red"))),
+                 "no gene track")
+  expect_warning(draw(genes = PF3D7_GENES, gene_track = FALSE, gene_colours = c(pfcrt = "red")),
+                 "no gene track")
+})
+
 test_that("the genotype legend sits above the annotations, which follow the order asked for", {
   testthat::skip_if_not_installed("ggplot2")
   testthat::skip_if_not_installed("patchwork")

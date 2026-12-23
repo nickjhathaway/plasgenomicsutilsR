@@ -46,6 +46,19 @@ throughout this package -- so abutting intervals (\code{end1 == start2}) do not 
 See \link{plasgenomicsutilsR-coordinates}.
 }
 
+\section{Column-name clashes}{
+ In \code{overlap}, \code{overlap_start}, \code{overlap_end} and
+\code{overlap_bp} always name the newly computed intersection. A \code{locs1} that already
+carries a column by one of those names -- typically the \code{overlap} table of an earlier
+\code{bed_intersect()} fed straight back in -- keeps its column, renamed with a \code{.1}
+suffix (\code{overlap_start} -> \code{overlap_start.1}), mirroring the \code{.2} put on \code{locs2}.
+The suffix repeats if the suffixed name is taken too, so the result is always unique.
+Any such rename is warned about, and it applies only to \code{overlap}: \code{only1} and
+\code{only2} are untouched slices of the inputs and keep their original names. Passing a
+renamed column as \code{chrom1}/\code{start1}/\code{end1} is fine -- the arguments name columns of
+the input, which is read before anything is renamed.
+}
+
 \examples{
 genes <- data.frame(name = c("a", "b"), chr = c("7", "7"),
                     start = c(100, 5000), end = c(200, 5200))

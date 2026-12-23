@@ -39,7 +39,9 @@ plot_region_haplotypes(
   border_color = NULL,
   colors = NULL,
   na_color = NULL,
-  annotation_colors = NULL
+  annotation_colors = NULL,
+  gene_colours = NULL,
+  gene_colors = NULL
 )
 }
 \arguments{
@@ -154,6 +156,12 @@ matched by name, and a position already in the genotypes is replaced with the ri
 allele-set form read here (a dosage column cannot keep two alternates apart). Only the states
 that actually occur are added to the legend: the full enumeration of a triallelic site
 is seven, and most of them are ordinarily empty.}
+
+\item{gene_colours, gene_colors}{Fill colours for chosen genes in the track, as a named
+vector (\code{c(pfcrt = "red")}). A name is matched to \code{genes}' \code{name} column ignoring case,
+or to its \code{gene_id} column, so \code{c(PF3D7_0709000 = "red")} works too. Genes not named stay
+the usual dark grey. A name that is in \code{genes} but outside the window is ignored quietly;
+one that is not in \code{genes} at all is reported, since that is usually a typo.}
 }
 \value{
 A patchwork of the dendrogram, heatmap and gene track, or a plain ggplot when
