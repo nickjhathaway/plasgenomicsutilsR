@@ -1,6 +1,6 @@
 # plasgenomicsutilsR
 
-> **Version 0.5.0** — early development; APIs, defaults, and outputs may
+> **Version 0.5.1** — early development; APIs, defaults, and outputs may
 > change between versions.
 
 R utilities for **visualizing and analyzing Plasmodium genomics data** —
@@ -46,7 +46,7 @@ pak::pak("nickjhathaway/plasgenomicsutilsR", dependencies = TRUE)
 ```
 
 A release is pinned with its tag:
-`pak::pak("nickjhathaway/plasgenomicsutilsR@v0.4.1", ...)`. Leave
+`pak::pak("nickjhathaway/plasgenomicsutilsR@v0.5.1", ...)`. Leave
 `dependencies` out to install the hard dependencies only (dplyr, tibble,
 rlang, R6 – nothing from Bioconductor); `dependencies = FALSE` installs
 *no* dependencies at all and the build fails. pak chooses the

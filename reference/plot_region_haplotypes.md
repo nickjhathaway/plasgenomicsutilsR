@@ -45,7 +45,9 @@ plot_region_haplotypes(
   border_color = NULL,
   colors = NULL,
   na_color = NULL,
-  annotation_colors = NULL
+  annotation_colors = NULL,
+  gene_colours = NULL,
+  gene_colors = NULL
 )
 ```
 
@@ -245,6 +247,16 @@ plot_region_haplotypes(
   cannot keep two alternates apart). Only the states that actually occur
   are added to the legend: the full enumeration of a triallelic site is
   seven, and most of them are ordinarily empty.
+
+- gene_colours, gene_colors:
+
+  Fill colours for chosen genes in the track, as a named vector
+  (`c(pfcrt = "red")`). A name is matched to `genes`' `name` column
+  ignoring case, or to its `gene_id` column, so
+  `c(PF3D7_0709000 = "red")` works too. Genes not named stay the usual
+  dark grey. A name that is in `genes` but outside the window is ignored
+  quietly; one that is not in `genes` at all is reported, since that is
+  usually a typo.
 
 ## Value
 

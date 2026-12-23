@@ -64,6 +64,20 @@ throughout this package – so abutting intervals (`end1 == start2`) do
 not overlap. See
 [plasgenomicsutilsR-coordinates](https://nickjhathaway.github.io/plasgenomicsutilsR/reference/plasgenomicsutilsR-coordinates.md).
 
+## Column-name clashes
+
+In `overlap`, `overlap_start`, `overlap_end` and `overlap_bp` always
+name the newly computed intersection. A `locs1` that already carries a
+column by one of those names – typically the `overlap` table of an
+earlier `bed_intersect()` fed straight back in – keeps its column,
+renamed with a `.1` suffix (`overlap_start` -\> `overlap_start.1`),
+mirroring the `.2` put on `locs2`. The suffix repeats if the suffixed
+name is taken too, so the result is always unique. Any such rename is
+warned about, and it applies only to `overlap`: `only1` and `only2` are
+untouched slices of the inputs and keep their original names. Passing a
+renamed column as `chrom1`/`start1`/`end1` is fine – the arguments name
+columns of the input, which is read before anything is renamed.
+
 ## Examples
 
 ``` r

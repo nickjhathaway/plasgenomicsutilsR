@@ -15,6 +15,9 @@ plot_umap(
   point_border = NULL,
   point_stroke = 0.3,
   legend_title = NULL,
+  shape = NULL,
+  shapes = NULL,
+  na_shape = .NA_SHAPE,
   color = NULL,
   colours = NULL
 )
@@ -61,6 +64,29 @@ plot_umap(
 
   Title for the colour legend (default: the `colour` column name).
 
+- shape:
+
+  Metadata column to give points a shape by, independent of `colour`, so
+  two groupings (say region and collection year) can be read off one
+  embedding.
+
+- shapes:
+
+  Values for the shape scale, named (`level -> shape`, any subset) or
+  positional; levels left out take the default palette, solid marks
+  first.
+
+- na_shape:
+
+  Shape for a sample with no value in `shape` (default `1`, a hollow
+  circle, which no palette level uses).
+
+  With `point_border` set, the colour moves to the fill and only shapes
+  21-25 have one, so `shapes` must then be given from 21-25 (and
+  `na_shape` too, if any sample has no value) – the same rule as
+  [`plot_ibd_pair_network()`](https://nickjhathaway.github.io/plasgenomicsutilsR/reference/plot_ibd_pair_network.md)'s
+  `border`.
+
 ## Value
 
 A ggplot object.
@@ -71,4 +97,6 @@ A ggplot object.
 ps <- example_pop_structure(umap = FALSE)
 ps$run_umap(pca_components = 5)
 plot_umap(ps, colour = "country")
+
+plot_umap(ps, colour = "country", shape = "country")
 ```

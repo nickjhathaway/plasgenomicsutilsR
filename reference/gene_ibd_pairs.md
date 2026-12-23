@@ -10,7 +10,14 @@ sharing ones.
 ## Usage
 
 ``` r
-gene_ibd_pairs(x, genes = NULL, within = 0, add_meta_cols = NULL, meta = NULL)
+gene_ibd_pairs(
+  x,
+  genes = NULL,
+  within = 0,
+  sharing = c("overlap", "complete"),
+  add_meta_cols = NULL,
+  meta = NULL
+)
 ```
 
 ## Arguments
@@ -33,6 +40,37 @@ gene_ibd_pairs(x, genes = NULL, within = 0, add_meta_cols = NULL, meta = NULL)
   whether a block overlaps it (default `0`). Coverage is always measured
   against the gene's own span, so a block that reaches only into the
   padding covers `0`.
+
+- sharing:
+
+  Which blocks make it into the table, and so which edges the clusters
+  are built from – the same choice
+  [`plot_ibd_network()`](https://nickjhathaway.github.io/plasgenomicsutilsR/reference/plot_ibd_network.md)
+  and
+  [`add_ibd_clusters()`](https://nickjhathaway.github.io/plasgenomicsutilsR/reference/add_ibd_clusters.md)
+  offer:
+
+  `"overlap"`
+
+  :   (default) every block that touches the gene, whether it spans the
+      whole of it or only part – so the table holds both `coverage`
+      values.
+
+  `"complete"`
+
+  :   only blocks that span the whole gene, so every row has
+      `coverage == "complete"` and `gene_cluster_id` is the
+      complete-sharing clustering.
+
+  Filtering here is not the same as filtering the returned table: the
+  clusters are recomputed over the blocks that survive, whereas
+  `subset(pairs, coverage == "complete")` keeps cluster ids that partial
+  blocks helped merge. With `within > 0` `"complete"` asks the block to
+  span the *padded* interval, matching
+  [`plot_ibd_network()`](https://nickjhathaway.github.io/plasgenomicsutilsR/reference/plot_ibd_network.md);
+  `coverage` is still measured against the gene alone, so a few
+  `coverage == "complete"` rows can fall outside it. The two rules
+  coincide at the default `within = 0`.
 
 - add_meta_cols:
 
@@ -86,9 +124,14 @@ A tibble with one row per pair x block x gene:
   single-linkage cluster of samples sharing at this gene, and how many
   samples are in it. A sample joins a cluster if it shares with **any**
   member, so a chain of pairs is one cluster even where its ends never
-  share directly – which is what
-  [`plot_ibd_network()`](https://nickjhathaway.github.io/plasgenomicsutilsR/reference/plot_ibd_network.md)
-  draws as a connected component. Ids run largest first, so `1` is the
+  share directly. The edges are exactly the rows in the table, i.e.
+  whichever blocks `sharing` selected: under the default `"overlap"`
+  partial blocks merge clusters too, so the ids match the components
+  `plot_ibd_network(sharing = "overlap")` draws and **not** those of
+  `sharing = "complete"`. Filtering the returned table by `coverage`
+  does not recompute them – ask for `sharing = "complete"` (or
+  re-cluster the filtered pairs yourself) rather than reading these
+  columns off a filtered subset. Ids run largest first, so `1` is the
   biggest group at that gene; they are per gene, so cluster 1 at `pfcrt`
   and cluster 1 at `pfdhps` are unrelated.
 
@@ -116,7 +159,10 @@ for the interval convention.
 if (FALSE) { # \dontrun{
 ibd <- ibd_results(blocks = "hmm.txt", genes = PF_EXAMPLE_DRUG_GENES)
 pairs <- gene_ibd_pairs(ibd, genes = c("pfcrt", "pfdhps"))
-subset(pairs, coverage == "complete")
+subset(pairs, coverage == "complete")   # rows only: gene_cluster_id still the overlap one
+
+# the whole-gene sharers, with clusters built from just those blocks
+whole <- gene_ibd_pairs(ibd, genes = "pfcrt", sharing = "complete")
 
 # labelled with where each end came from, to split sharing within a site from between
 p <- gene_ibd_pairs(ibd, genes = "pfcrt", add_meta_cols = "region")

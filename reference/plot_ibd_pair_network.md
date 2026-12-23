@@ -108,10 +108,13 @@ plot_ibd_pair_network(
 
   Outline colour for the nodes, or `NA` (default) for none. An outline
   makes a dark category legible where it sits over the grey edge
-  bundles, at the cost of the shape encoding: only shapes 21-25 carry a
-  fill separate from their outline, so turning this on draws every node
-  as a filled circle and maps the colour group to the fill. It is
-  therefore an error to give both `border` and `shape_group`.
+  bundles. Only shapes 21-25 carry a fill separate from their outline,
+  so turning this on moves the colour group to the fill and gives
+  `colour` to the outline; with no `shape_group` every node becomes a
+  filled circle. A `shape_group` can be kept alongside it, but then
+  `shapes` must be given from 21-25 (and `na_shape` too, if any sample
+  has no value there), since any other shape draws itself in `colour`
+  and would lose the colour group.
 
 - border_width:
 
@@ -123,8 +126,12 @@ plot_ibd_pair_network(
 
 - weight_breaks:
 
-  Legend breaks; defaults to powers of two spanning the data, since
-  sharing runs over orders of magnitude.
+  Legend breaks. The default keys the smallest and largest edge actually
+  drawn and fills in powers of two between them, since sharing runs over
+  orders of magnitude. Keying the ends matters: a fully shared pair
+  scores just under 1 against the callable map, so an octave-only legend
+  leaves the thickest edges unlabelled, and a high `min_ibd` can span no
+  octave at all.
 
 - title:
 

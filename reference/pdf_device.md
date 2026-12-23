@@ -44,6 +44,6 @@ pdf_device()
 #>         72 * height, pointsize, bg, NA_integer_, antialias, onefile, 
 #>         family, fallback_resolution, checkSymbolFont(symbolfamily)))
 #> }
-#> <bytecode: 0x55d0560b07a0>
+#> <bytecode: 0x565555e50f98>
 #> <environment: namespace:grDevices>
 ```
