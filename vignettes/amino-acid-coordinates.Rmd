@@ -273,7 +273,7 @@ both[, c("read_as", "chrom", "start", "end", "gene_id")]
 ## Watch the position base
 
 Everything in the package is 0-based, genotype matrices included: `load_genotypes()` shifts
-SNPRelate's 1-based `POS` on the way in, so a scan built from those genotypes lines up
+the VCF's 1-based `POS` on the way in, so a scan built from those genotypes lines up
 exactly with the IBD tables and with these codon intervals. Nothing extra to do.
 
 The argument below exists for tables that carry raw VCF positions — something you read with

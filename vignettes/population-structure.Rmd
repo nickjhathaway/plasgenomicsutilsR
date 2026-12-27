@@ -139,7 +139,7 @@ distinct; `legend_point_size`, `point_size`/`point_alpha` tune the UMAP.
 
 ## From your own data
 
-Build from a genotype matrix, or read a VCF with `load_genotypes()` (SNPRelate), then attach
+Build from a genotype matrix, or read a VCF with `load_genotypes()` (SeqArray), then attach
 metadata — colours are auto-assigned per column and reused across every plot:
 
 ```r
@@ -173,15 +173,16 @@ SNPs.
 
 ### Why "full" is smaller than the VCF
 
-`prune = FALSE` means unpruned, not every record. SNPRelate reads the VCF with
-`method = "biallelic.only"` and skips three kinds of record: sites with **no ALT allele**
-(`ALT="."`), **indels**, and sites with **more than one ALT**. So a VCF of 28,927 records
+`prune = FALSE` means unpruned, not every record. The default
+`variants = "biallelic_snvs"` keeps only records whose single ALT is a substitution, so it
+skips sites with **no ALT allele** (`ALT="."`), **indels**, sites with **more than one ALT**,
+and any record carrying a spanning deletion (`*`). So a VCF of 28,927 records
 carrying 9,158 `ALT="."` positions and 48 multiallelic sites gives a full panel of 19,721.
 
 The no-ALT records are the ones that catch people out — the reference positions an all-sites
 caller emits, which `bcftools view --exclude-types indels` leaves untouched because they are
-not indels. `load_genotypes()` reports the count it read; when that comes out short, count
-what is really there rather than the total:
+not indels. `load_genotypes()` reports how many records it read and how many of each kind it
+did not. To check a file before loading it:
 
 ```bash
 bcftools view -H -m2 -M2 -v snps file.vcf.gz | wc -l   # what will load
@@ -194,12 +195,18 @@ site every sample calls `1/1` comes through — which is why `parasite_haplotype
 `run_ihs()` apply their own `maf` cutoff rather than assuming the panel is variable.
 
 `variants = "all"` reads every record instead — multiallelic sites, indels and `ALT="."`
-included — storing the copy number of the reference allele. Nothing in this package reads that
-correctly, so it warns: a dosage cannot say *which* ALT it counts, so at `C -> T,G` a sample
-called `1/1` and one called `2/2` land on the same number. It is there to hand the matrix to
-something that does handle multiallelic data. The choice is recorded on the returned list and
-tagged into the `.gds`, so the two panels can share a path without being confused for each
-other.
+included. Pair it with `encoding = "allele_index"`, which records *which* allele each sample
+carries. The default `encoding = "dosage"` only counts non-reference copies, so at `C -> T,G`
+a sample called `1/1` and one called `2/2` land on the same number, and it warns when that
+happens. An allele-index panel is never LD-pruned, because pruning needs dosages.
+
+```r
+load_genotypes("clean.snps.vcf.gz", variants = "all", encoding = "allele_index")
+```
+
+Calls of `*` are set to missing unless you pass `star = "allele"`. The choices are recorded on
+the returned list, and one `.gds` serves all of them, so asking for a different panel does not
+rebuild it.
 
 ## Ordering the groups
 

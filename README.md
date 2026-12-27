@@ -31,8 +31,9 @@ it is missing. You only install what you actually use:
 
 - **CRAN** — the plots use `ggplot2`, `scales`, `patchwork`, `ggnewscale`, `ggtext`; the
   UMAP uses `uwot`.
-- **Bioconductor** — the population-structure tools use **`SNPRelate`**, **`gdsfmt`**
-  (LD-pruning a VCF → genotypes) and **`LEA`** (sNMF admixture).
+- **Bioconductor** — the population-structure tools use **`SeqArray`** and **`gdsfmt`**
+  (reading a VCF → genotypes), **`SNPRelate`** (LD-pruning them) and **`LEA`** (sNMF
+  admixture).
 
 Because these come from two repositories, install them Bioconductor-aware. The simplest
 one-liner uses `pak`, which reads this package's `biocViews` and resolves CRAN **and**
@@ -71,12 +72,12 @@ Or install the Bioconductor packages explicitly and the CRAN ones normally:
 
 ```r
 if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
-BiocManager::install(c("SNPRelate", "gdsfmt", "LEA"))
+BiocManager::install(c("SeqArray", "SNPRelate", "gdsfmt", "LEA"))
 install.packages(c("ggplot2", "scales", "patchwork", "ggnewscale", "ggtext", "uwot"))
 ```
 
 (CI installs the full set the same way — `setup-r-dependencies` is `biocViews`-aware — so
-`R CMD check` exercises the SNPRelate/LEA code paths, not just the CRAN ones.)
+`R CMD check` exercises the SeqArray/SNPRelate/LEA code paths, not just the CRAN ones.)
 
 ## What's here
 
@@ -224,9 +225,9 @@ install.packages(c("ggplot2", "scales", "patchwork", "ggnewscale", "ggtext", "uw
   `set_levels()` fixes a metadata column's
   order once and it flows through every legend, facet, and strip; `save()` /
   `load_pop_structure()` persist the whole workspace. `load_genotypes()` builds the genotype
-  matrix from a VCF (SNPRelate, LD-pruned by default), and records the two facts a matrix
-  cannot carry: which allele its dosages count and whether it was pruned. SNPRelate / uwot /
-  LEA / ggnewscale / patchwork are optional (Suggests).
+  matrix from a VCF (read with SeqArray, LD-pruned with SNPRelate by default), and records the
+  two facts a matrix cannot carry: which allele its dosages count and whether it was pruned.
+  SeqArray / SNPRelate / uwot / LEA / ggnewscale / patchwork are optional (Suggests).
 - **Both SNP panels in one object** — LD pruning keeps one SNP out of each correlated run,
   which is right for PCA / UMAP / admixture and the opposite of what you want wherever that
   correlation *is* the signal: differentiation, diversity, LD, haplotype scans, haplotype
